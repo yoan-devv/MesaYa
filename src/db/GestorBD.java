@@ -3,6 +3,7 @@ package db;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -10,10 +11,14 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import domain.Cliente;
+import domain.EstadoReserva;
 import domain.Mesa;
+import domain.Reserva;
 
 public class GestorBD {
 
@@ -136,6 +141,93 @@ public class GestorBD {
 		String sql = "DELETE FROM cliente WHERE telefono = ?";
 		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
 			pstmt.setString(1, telefono);
+			return pstmt.executeUpdate() == 1;
+		}
+	}
+
+	public List<Reserva> cargarReservas() throws SQLException {
+		List<Reserva> resultado = new ArrayList<>();
+		Map<String, Cliente> clientes = new HashMap<>();
+		for (Cliente cliente : cargarClientes()) {
+			clientes.put(cliente.getTelefono(), cliente);
+		}
+		Map<Integer, Mesa> mesas = new HashMap<>();
+		for (Mesa mesa : cargarMesas()) {
+			mesas.put(mesa.getNumero(), mesa);
+		}
+
+		String sql = "SELECT cliente_telefono, mesa_numero, fecha, hora, personas, estado "
+				+ "FROM reserva ORDER BY fecha, hora";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql);
+				ResultSet rs = pstmt.executeQuery()) {
+			while (rs.next()) {
+				Cliente cliente = clientes.get(rs.getString("cliente_telefono"));
+				Mesa mesa = mesas.get(rs.getInt("mesa_numero"));
+				Reserva reserva = new Reserva(cliente, LocalDate.parse(rs.getString("fecha")),
+						rs.getString("hora"), rs.getInt("personas"), mesa);
+				reserva.setEstado(EstadoReserva.valueOf(rs.getString("estado")));
+				resultado.add(reserva);
+			}
+		}
+		return resultado;
+	}
+
+	public void insertarReserva(Reserva reserva) throws SQLException {
+		String consultaCliente = "SELECT telefono FROM cliente WHERE telefono = ?";
+		String insertarCliente = "INSERT INTO cliente(telefono, nombre) VALUES(?, ?)";
+		String insertarReserva = "INSERT INTO reserva(cliente_telefono, mesa_numero, fecha, hora, personas, estado) "
+				+ "VALUES(?, ?, ?, ?, ?, ?)";
+		try (Connection conn = conectar()) {
+			conn.setAutoCommit(false);
+			try {
+				boolean existe;
+				try (PreparedStatement pstmt = conn.prepareStatement(consultaCliente)) {
+					pstmt.setString(1, reserva.getCliente().getTelefono());
+					try (ResultSet rs = pstmt.executeQuery()) {
+						existe = rs.next();
+					}
+				}
+				if (!existe) {
+					try (PreparedStatement pstmt = conn.prepareStatement(insertarCliente)) {
+						pstmt.setString(1, reserva.getCliente().getTelefono());
+						pstmt.setString(2, reserva.getCliente().getNombre());
+						pstmt.executeUpdate();
+					}
+				}
+				try (PreparedStatement pstmt = conn.prepareStatement(insertarReserva)) {
+					pstmt.setString(1, reserva.getCliente().getTelefono());
+					pstmt.setInt(2, reserva.getMesa().getNumero());
+					pstmt.setString(3, reserva.getFecha().toString());
+					pstmt.setString(4, reserva.getHora());
+					pstmt.setInt(5, reserva.getPersonas());
+					pstmt.setString(6, reserva.getEstado().name());
+					pstmt.executeUpdate();
+				}
+				conn.commit();
+			} catch (SQLException e) {
+				conn.rollback();
+				throw e;
+			}
+		}
+	}
+
+	public boolean actualizarReserva(Reserva reserva) throws SQLException {
+		String sql = "UPDATE reserva SET estado = ? WHERE mesa_numero = ? AND fecha = ? AND hora = ?";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setString(1, reserva.getEstado().name());
+			pstmt.setInt(2, reserva.getMesa().getNumero());
+			pstmt.setString(3, reserva.getFecha().toString());
+			pstmt.setString(4, reserva.getHora());
+			return pstmt.executeUpdate() == 1;
+		}
+	}
+
+	public boolean borrarReserva(Reserva reserva) throws SQLException {
+		String sql = "DELETE FROM reserva WHERE mesa_numero = ? AND fecha = ? AND hora = ?";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setInt(1, reserva.getMesa().getNumero());
+			pstmt.setString(2, reserva.getFecha().toString());
+			pstmt.setString(3, reserva.getHora());
 			return pstmt.executeUpdate() == 1;
 		}
 	}

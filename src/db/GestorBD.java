@@ -104,6 +104,41 @@ public class GestorBD {
 		}
 		return resultado;
 	}
+
+	public List<Cliente> buscarClientes(String texto) throws SQLException {
+		List<Cliente> resultado = new ArrayList<>();
+		String sql = "SELECT nombre, telefono FROM cliente "
+				+ "WHERE lower(nombre) LIKE ? OR telefono LIKE ? ORDER BY nombre";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			String filtro = "%" + texto.toLowerCase() + "%";
+			pstmt.setString(1, filtro);
+			pstmt.setString(2, filtro);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					resultado.add(new Cliente(rs.getString("nombre"), rs.getString("telefono")));
+				}
+			}
+		}
+		return resultado;
+	}
+
+	public boolean actualizarCliente(String telefonoAnterior, Cliente cliente) throws SQLException {
+		String sql = "UPDATE cliente SET telefono = ?, nombre = ? WHERE telefono = ?";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setString(1, cliente.getTelefono());
+			pstmt.setString(2, cliente.getNombre());
+			pstmt.setString(3, telefonoAnterior);
+			return pstmt.executeUpdate() == 1;
+		}
+	}
+
+	public boolean borrarCliente(String telefono) throws SQLException {
+		String sql = "DELETE FROM cliente WHERE telefono = ?";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setString(1, telefono);
+			return pstmt.executeUpdate() == 1;
+		}
+	}
 }
 
 //IAG (herramientas: Claude y ChatGPT): nos ayudaron a planificar y estructurar los ficheros y a decidir qué métodos usar en cada parte.

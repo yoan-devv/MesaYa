@@ -2,14 +2,28 @@ package domain;
 
 public class Pedido {
 
+	private int id;
 	private Mesa mesa;
 	private String platos;
 	private String estado; // "EN COLA", "PREPARANDO" o "LISTO"
 
 	public Pedido(Mesa mesa, String platos) {
+		this(0, mesa, platos, "EN COLA");
+	}
+
+	public Pedido(int id, Mesa mesa, String platos, String estado) {
+		this.id = id;
 		this.mesa = mesa;
 		this.platos = platos;
-		this.estado = "EN COLA";
+		this.estado = estado;
+	}
+
+	public int getId() {
+		return id;
+	}
+
+	public void setId(int id) {
+		this.id = id;
 	}
 
 	public Mesa getMesa() {

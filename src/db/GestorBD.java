@@ -18,6 +18,7 @@ import java.util.Map;
 import domain.Cliente;
 import domain.EstadoReserva;
 import domain.Mesa;
+import domain.Pedido;
 import domain.Reserva;
 
 public class GestorBD {
@@ -228,6 +229,56 @@ public class GestorBD {
 			pstmt.setInt(1, reserva.getMesa().getNumero());
 			pstmt.setString(2, reserva.getFecha().toString());
 			pstmt.setString(3, reserva.getHora());
+			return pstmt.executeUpdate() == 1;
+		}
+	}
+
+	public List<Pedido> cargarPedidos() throws SQLException {
+		List<Pedido> resultado = new ArrayList<>();
+		Map<Integer, Mesa> mesas = new HashMap<>();
+		for (Mesa mesa : cargarMesas()) {
+			mesas.put(mesa.getNumero(), mesa);
+		}
+		String sql = "SELECT id, mesa_numero, platos, estado FROM pedido ORDER BY id";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql);
+				ResultSet rs = pstmt.executeQuery()) {
+			while (rs.next()) {
+				Mesa mesa = mesas.get(rs.getInt("mesa_numero"));
+				resultado.add(new Pedido(rs.getInt("id"), mesa, rs.getString("platos"), rs.getString("estado")));
+			}
+		}
+		return resultado;
+	}
+
+	public void insertarPedido(Pedido pedido) throws SQLException {
+		String sql = "INSERT INTO pedido(mesa_numero, platos, estado) VALUES(?, ?, ?)";
+		try (Connection conn = conectar();
+				PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+			pstmt.setInt(1, pedido.getMesa().getNumero());
+			pstmt.setString(2, pedido.getPlatos());
+			pstmt.setString(3, pedido.getEstado());
+			pstmt.executeUpdate();
+			try (ResultSet rs = pstmt.getGeneratedKeys()) {
+				if (rs.next()) {
+					pedido.setId(rs.getInt(1));
+				}
+			}
+		}
+	}
+
+	public boolean actualizarPedido(Pedido pedido) throws SQLException {
+		String sql = "UPDATE pedido SET estado = ? WHERE id = ?";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setString(1, pedido.getEstado());
+			pstmt.setInt(2, pedido.getId());
+			return pstmt.executeUpdate() == 1;
+		}
+	}
+
+	public boolean borrarPedido(Pedido pedido) throws SQLException {
+		String sql = "DELETE FROM pedido WHERE id = ?";
+		try (Connection conn = conectar(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setInt(1, pedido.getId());
 			return pstmt.executeUpdate() == 1;
 		}
 	}

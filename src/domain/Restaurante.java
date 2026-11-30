@@ -1,19 +1,78 @@
 package domain;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-// Guarda los datos en listas. En la fase 2 esto se cambiara por la base de datos.
+import db.GestorBD;
+
 public class Restaurante {
 
+	private GestorBD gestorBD;
 	private List<Mesa> mesas = new ArrayList<>();
 	private List<Cliente> clientes = new ArrayList<>();
 	private List<Reserva> reservas = new ArrayList<>();
 	private List<Pedido> pedidos = new ArrayList<>();
 
-	public Restaurante() {
-		cargarDatosPrueba();
+	public Restaurante() throws SQLException {
+		gestorBD = new GestorBD();
+		gestorBD.crearBD();
+		inicializarDatos();
+		cargarDatos();
+	}
+
+	private void inicializarDatos() throws SQLException {
+		if (gestorBD.cargarMesas().isEmpty()) {
+			int[] capacidades = { 2, 4, 4, 4, 6, 4, 2, 4, 8 };
+			for (int i = 0; i < capacidades.length; i++) {
+				int x = 30 + (i % 3) * 110;
+				int y = 30 + (i / 3) * 90;
+				gestorBD.insertarMesa(new Mesa(i + 1, capacidades[i], x, y));
+			}
+		}
+
+		if (gestorBD.cargarClientes().isEmpty()) {
+			gestorBD.insertarCliente(new Cliente("Ane Etxeberria", "611204118"));
+			gestorBD.insertarCliente(new Cliente("Mikel Arana", "655771900"));
+			gestorBD.insertarCliente(new Cliente("Laura Sanchez", "688123456"));
+			gestorBD.insertarCliente(new Cliente("Jon Zubizarreta", "699310482"));
+		}
+
+		List<Mesa> mesasBD = gestorBD.cargarMesas();
+		List<Cliente> clientesBD = gestorBD.cargarClientes();
+		if (gestorBD.cargarReservas().isEmpty()) {
+			Cliente ane = buscarCliente(clientesBD, "611204118");
+			Cliente mikel = buscarCliente(clientesBD, "655771900");
+			Cliente laura = buscarCliente(clientesBD, "688123456");
+			Cliente jon = buscarCliente(clientesBD, "699310482");
+			Reserva r1 = new Reserva(ane, LocalDate.now(), "13:30", 2, mesasBD.get(0));
+			r1.setEstado(EstadoReserva.SENTADA);
+			gestorBD.insertarReserva(r1);
+			gestorBD.insertarReserva(new Reserva(mikel, LocalDate.now(), "14:00", 4, mesasBD.get(3)));
+			gestorBD.insertarReserva(new Reserva(laura, LocalDate.now(), "21:00", 7, mesasBD.get(8)));
+			gestorBD.insertarReserva(new Reserva(jon, LocalDate.now(), "21:30", 3, mesasBD.get(1)));
+		}
+
+		if (gestorBD.cargarPedidos().isEmpty()) {
+			gestorBD.insertarPedido(new Pedido(mesasBD.get(0), "Ensalada, Risotto"));
+		}
+	}
+
+	private Cliente buscarCliente(List<Cliente> lista, String telefono) {
+		for (Cliente cliente : lista) {
+			if (cliente.getTelefono().equals(telefono)) {
+				return cliente;
+			}
+		}
+		return null;
+	}
+
+	private void cargarDatos() throws SQLException {
+		mesas = gestorBD.cargarMesas();
+		clientes = gestorBD.cargarClientes();
+		reservas = gestorBD.cargarReservas();
+		pedidos = gestorBD.cargarPedidos();
 	}
 
 	public List<Mesa> getMesas() {
@@ -32,41 +91,43 @@ public class Restaurante {
 		return pedidos;
 	}
 
+	public List<Cliente> buscarClientes(String texto) throws SQLException {
+		return gestorBD.buscarClientes(texto);
+	}
+
 	public List<Reserva> getReservasDelDia(LocalDate fecha) {
 		List<Reserva> resultado = new ArrayList<>();
-		for (Reserva r : reservas) {
-			if (r.getFecha().equals(fecha)) {
-				resultado.add(r);
+		for (Reserva reserva : reservas) {
+			if (reserva.getFecha().equals(fecha)) {
+				resultado.add(reserva);
 			}
 		}
 		return resultado;
 	}
 
 	public Reserva getReservaDeMesa(Mesa mesa, LocalDate fecha) {
-		for (Reserva r : getReservasDelDia(fecha)) {
-			if (r.getMesa() == mesa && r.getEstado() != EstadoReserva.NO_PRESENTADA) {
-				return r;
+		for (Reserva reserva : getReservasDelDia(fecha)) {
+			if (reserva.getMesa().getNumero() == mesa.getNumero()
+					&& reserva.getEstado() != EstadoReserva.NO_PRESENTADA) {
+				return reserva;
 			}
 		}
 		return null;
 	}
 
-	// Devuelve "LIBRE", "RESERVADA" u "OCUPADA".
 	public String getEstadoMesa(Mesa mesa, LocalDate fecha) {
-		Reserva r = getReservaDeMesa(mesa, fecha);
-		if (r == null) {
+		Reserva reserva = getReservaDeMesa(mesa, fecha);
+		if (reserva == null) {
 			return "LIBRE";
-		} else if (r.getEstado() == EstadoReserva.SENTADA) {
+		} else if (reserva.getEstado() == EstadoReserva.SENTADA) {
 			return "OCUPADA";
-		} else {
-			return "RESERVADA";
 		}
+		return "RESERVADA";
 	}
 
-	// Mira si la mesa ya tiene una reserva ese dia a esa hora.
 	public boolean estaReservada(Mesa mesa, LocalDate fecha, String hora) {
-		for (Reserva r : getReservasDelDia(fecha)) {
-			if (r.getMesa() == mesa && r.getHora().equals(hora)) {
+		for (Reserva reserva : getReservasDelDia(fecha)) {
+			if (reserva.getMesa().getNumero() == mesa.getNumero() && reserva.getHora().equals(hora)) {
 				return true;
 			}
 		}
@@ -74,41 +135,78 @@ public class Restaurante {
 	}
 
 	public Cliente buscarCliente(String telefono) {
-		for (Cliente c : clientes) {
-			if (c.getTelefono().equals(telefono)) {
-				return c;
-			}
-		}
-		return null;
+		return buscarCliente(clientes, telefono);
 	}
 
-	private void cargarDatosPrueba() {
-		// 3 filas de 3 mesas
-		int[] capacidades = { 2, 4, 4, 4, 6, 4, 2, 4, 8 };
-		for (int i = 0; i < 9; i++) {
-			int x = 30 + (i % 3) * 110;
-			int y = 30 + (i / 3) * 90;
-			mesas.add(new Mesa(i + 1, capacidades[i], x, y));
+	public void anadirCliente(Cliente cliente) throws SQLException {
+		gestorBD.insertarCliente(cliente);
+		cargarDatos();
+	}
+
+	public void modificarCliente(String telefonoAnterior, Cliente cliente) throws SQLException {
+		if (!gestorBD.actualizarCliente(telefonoAnterior, cliente)) {
+			throw new SQLException("No se encontro el cliente");
 		}
+		cargarDatos();
+	}
 
-		Cliente ane = new Cliente("Ane Etxeberria", "611204118");
-		Cliente mikel = new Cliente("Mikel Arana", "655771900");
-		Cliente laura = new Cliente("Laura Sanchez", "688123456");
-		Cliente jon = new Cliente("Jon Zubizarreta", "699310482");
-		clientes.add(ane);
-		clientes.add(mikel);
-		clientes.add(laura);
-		clientes.add(jon);
+	public void borrarCliente(String telefono) throws SQLException {
+		if (!gestorBD.borrarCliente(telefono)) {
+			throw new SQLException("No se encontro el cliente");
+		}
+		cargarDatos();
+	}
 
-		LocalDate hoy = LocalDate.now();
-		Reserva r1 = new Reserva(ane, hoy, "13:30", 2, mesas.get(0));
-		r1.setEstado(EstadoReserva.SENTADA);
-		reservas.add(r1);
-		reservas.add(new Reserva(mikel, hoy, "14:00", 4, mesas.get(3)));
-		reservas.add(new Reserva(laura, hoy, "21:00", 7, mesas.get(8)));
-		reservas.add(new Reserva(jon, hoy, "21:30", 3, mesas.get(1)));
+	public void anadirReserva(Reserva reserva) throws SQLException {
+		gestorBD.insertarReserva(reserva);
+		cargarDatos();
+	}
 
-		pedidos.add(new Pedido(mesas.get(0), "Ensalada, Risotto"));
+	public void borrarReserva(Reserva reserva) throws SQLException {
+		if (!gestorBD.borrarReserva(reserva)) {
+			throw new SQLException("No se encontro la reserva");
+		}
+		cargarDatos();
+	}
+
+	public void actualizarEstadoReserva(Reserva reserva, EstadoReserva estado) throws SQLException {
+		EstadoReserva anterior = reserva.getEstado();
+		reserva.setEstado(estado);
+		try {
+			if (!gestorBD.actualizarReserva(reserva)) {
+				throw new SQLException("No se encontro la reserva");
+			}
+			cargarDatos();
+		} catch (SQLException e) {
+			reserva.setEstado(anterior);
+			throw e;
+		}
+	}
+
+	public void anadirPedido(Pedido pedido) throws SQLException {
+		gestorBD.insertarPedido(pedido);
+		cargarDatos();
+	}
+
+	public void actualizarEstadoPedido(Pedido pedido, String estado) throws SQLException {
+		String anterior = pedido.getEstado();
+		pedido.setEstado(estado);
+		try {
+			if (!gestorBD.actualizarPedido(pedido)) {
+				throw new SQLException("No se encontro el pedido");
+			}
+			cargarDatos();
+		} catch (SQLException e) {
+			pedido.setEstado(anterior);
+			throw e;
+		}
+	}
+
+	public void borrarPedido(Pedido pedido) throws SQLException {
+		if (!gestorBD.borrarPedido(pedido)) {
+			throw new SQLException("No se encontro el pedido");
+		}
+		cargarDatos();
 	}
 }
 

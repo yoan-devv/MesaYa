@@ -6,6 +6,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,7 +23,6 @@ import javax.swing.table.DefaultTableModel;
 import domain.Cliente;
 import domain.Restaurante;
 
-// Ventana para ver, buscar, añadir y borrar clientes.
 public class VentanaClientes extends JFrame {
 
 	private static final long serialVersionUID = 1L;
@@ -37,17 +37,19 @@ public class VentanaClientes extends JFrame {
 		this.restaurante = restaurante;
 
 		setTitle("Clientes");
-		setSize(500, 350);
+		setSize(600, 350);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
 		JPanel pnlArriba = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		txtBuscar = new JTextField(15);
+		txtBuscar = new JTextField(12);
 		JButton btnAnadir = new JButton("Añadir");
+		JButton btnModificar = new JButton("Modificar");
 		JButton btnBorrar = new JButton("Borrar");
 		pnlArriba.add(new JLabel("Buscar:"));
 		pnlArriba.add(txtBuscar);
 		pnlArriba.add(btnAnadir);
+		pnlArriba.add(btnModificar);
 		pnlArriba.add(btnBorrar);
 		add(pnlArriba, BorderLayout.NORTH);
 
@@ -62,7 +64,6 @@ public class VentanaClientes extends JFrame {
 		tabla = new JTable(modelo);
 		add(new JScrollPane(tabla), BorderLayout.CENTER);
 
-		// se va filtrando segun se escribe
 		txtBuscar.addKeyListener(new KeyAdapter() {
 			@Override
 			public void keyReleased(KeyEvent e) {
@@ -73,6 +74,12 @@ public class VentanaClientes extends JFrame {
 			@Override
 			public void actionPerformed(ActionEvent e) {
 				anadirCliente();
+			}
+		});
+		btnModificar.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				modificarCliente();
 			}
 		});
 		btnBorrar.addActionListener(new ActionListener() {
@@ -86,14 +93,14 @@ public class VentanaClientes extends JFrame {
 	}
 
 	private void cargarTabla() {
-		String texto = txtBuscar.getText().toLowerCase();
-		modelo.setRowCount(0);
-		mostrados.clear();
-		for (Cliente c : restaurante.getClientes()) {
-			if (c.getNombre().toLowerCase().contains(texto) || c.getTelefono().contains(texto)) {
-				modelo.addRow(new Object[] { c.getNombre(), c.getTelefono() });
-				mostrados.add(c);
+		try {
+			mostrados = restaurante.buscarClientes(txtBuscar.getText().trim());
+			modelo.setRowCount(0);
+			for (Cliente cliente : mostrados) {
+				modelo.addRow(new Object[] { cliente.getNombre(), cliente.getTelefono() });
 			}
+		} catch (SQLException e) {
+			JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos", JOptionPane.ERROR_MESSAGE);
 		}
 	}
 
@@ -103,13 +110,42 @@ public class VentanaClientes extends JFrame {
 			return;
 		}
 		String telefono = JOptionPane.showInputDialog(this, "Telefono:");
-		if (telefono == null || telefono.trim().length() != 9) {
+		if (telefono == null || !telefono.trim().matches("\\d{9}")) {
 			JOptionPane.showMessageDialog(this, "El telefono tiene que tener 9 numeros", "Error",
 					JOptionPane.ERROR_MESSAGE);
 			return;
 		}
-		restaurante.getClientes().add(new Cliente(nombre.trim(), telefono.trim()));
-		cargarTabla();
+		try {
+			restaurante.anadirCliente(new Cliente(nombre.trim(), telefono.trim()));
+			cargarTabla();
+		} catch (SQLException e) {
+			JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos", JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	private void modificarCliente() {
+		int fila = tabla.getSelectedRow();
+		if (fila == -1) {
+			JOptionPane.showMessageDialog(this, "Selecciona un cliente");
+			return;
+		}
+		Cliente cliente = mostrados.get(fila);
+		String nombre = JOptionPane.showInputDialog(this, "Nombre:", cliente.getNombre());
+		if (nombre == null || nombre.trim().isEmpty()) {
+			return;
+		}
+		String telefono = JOptionPane.showInputDialog(this, "Telefono:", cliente.getTelefono());
+		if (telefono == null || !telefono.trim().matches("\\d{9}")) {
+			JOptionPane.showMessageDialog(this, "El telefono tiene que tener 9 numeros", "Error",
+					JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		try {
+			restaurante.modificarCliente(cliente.getTelefono(), new Cliente(nombre.trim(), telefono.trim()));
+			cargarTabla();
+		} catch (SQLException e) {
+			JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos", JOptionPane.ERROR_MESSAGE);
+		}
 	}
 
 	private void borrarCliente() {
@@ -118,12 +154,16 @@ public class VentanaClientes extends JFrame {
 			JOptionPane.showMessageDialog(this, "Selecciona un cliente");
 			return;
 		}
-		Cliente c = mostrados.get(fila);
-		int resp = JOptionPane.showConfirmDialog(this, "¿Borrar a " + c.getNombre() + "?", "Borrar",
+		Cliente cliente = mostrados.get(fila);
+		int respuesta = JOptionPane.showConfirmDialog(this, "¿Borrar a " + cliente.getNombre() + "?", "Borrar",
 				JOptionPane.YES_NO_OPTION);
-		if (resp == JOptionPane.YES_OPTION) {
-			restaurante.getClientes().remove(c);
-			cargarTabla();
+		if (respuesta == JOptionPane.YES_OPTION) {
+			try {
+				restaurante.borrarCliente(cliente.getTelefono());
+				cargarTabla();
+			} catch (SQLException e) {
+				JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos", JOptionPane.ERROR_MESSAGE);
+			}
 		}
 	}
 }

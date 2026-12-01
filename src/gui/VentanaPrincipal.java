@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.sql.SQLException;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.time.LocalDate;
@@ -151,8 +152,13 @@ public class VentanaPrincipal extends JFrame {
 			int resp = JOptionPane.showConfirmDialog(this, "¿Borrar la reserva de " + r.getCliente().getNombre() + "?",
 					"Borrar", JOptionPane.YES_NO_OPTION);
 			if (resp == JOptionPane.YES_OPTION) {
-				restaurante.getReservas().remove(r);
-				actualizar();
+				try {
+					restaurante.borrarReserva(r);
+					actualizar();
+				} catch (SQLException e) {
+					JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos",
+							JOptionPane.ERROR_MESSAGE);
+				}
 			}
 		}
 	}
@@ -160,8 +166,13 @@ public class VentanaPrincipal extends JFrame {
 	private void sentarClientes() {
 		Reserva r = getSeleccionada();
 		if (r != null) {
-			r.setEstado(EstadoReserva.SENTADA);
-			actualizar();
+			try {
+				restaurante.actualizarEstadoReserva(r, EstadoReserva.SENTADA);
+				actualizar();
+			} catch (SQLException e) {
+				JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos",
+						JOptionPane.ERROR_MESSAGE);
+			}
 		}
 	}
 

@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -129,16 +130,18 @@ public class DialogoReserva extends JDialog {
 			return;
 		}
 
-		// si el cliente no existe lo creamos
 		Cliente cliente = restaurante.buscarCliente(telefono);
 		if (cliente == null) {
 			cliente = new Cliente(nombre, telefono);
-			restaurante.getClientes().add(cliente);
 		}
 
-		restaurante.getReservas().add(new Reserva(cliente, fecha, hora, personas, mesa));
-		JOptionPane.showMessageDialog(this, "Reserva guardada");
-		dispose();
+		try {
+			restaurante.anadirReserva(new Reserva(cliente, fecha, hora, personas, mesa));
+			JOptionPane.showMessageDialog(this, "Reserva guardada");
+			dispose();
+		} catch (SQLException e) {
+			JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos", JOptionPane.ERROR_MESSAGE);
+		}
 	}
 }
 

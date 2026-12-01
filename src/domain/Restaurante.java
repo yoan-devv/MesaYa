@@ -41,17 +41,23 @@ public class Restaurante {
 
 		List<Mesa> mesasBD = gestorBD.cargarMesas();
 		List<Cliente> clientesBD = gestorBD.cargarClientes();
-		if (gestorBD.cargarReservas().isEmpty()) {
+		if (gestorBD.cargarReservas().isEmpty() && !mesasBD.isEmpty() && !clientesBD.isEmpty()) {
 			Cliente ane = buscarCliente(clientesBD, "611204118");
 			Cliente mikel = buscarCliente(clientesBD, "655771900");
 			Cliente laura = buscarCliente(clientesBD, "688123456");
 			Cliente jon = buscarCliente(clientesBD, "699310482");
-			Reserva r1 = new Reserva(ane, LocalDate.now(), "13:30", 2, mesasBD.get(0));
-			r1.setEstado(EstadoReserva.SENTADA);
-			gestorBD.insertarReserva(r1);
-			gestorBD.insertarReserva(new Reserva(mikel, LocalDate.now(), "14:00", 4, mesasBD.get(3)));
-			gestorBD.insertarReserva(new Reserva(laura, LocalDate.now(), "21:00", 7, mesasBD.get(8)));
-			gestorBD.insertarReserva(new Reserva(jon, LocalDate.now(), "21:30", 3, mesasBD.get(1)));
+			if (ane != null && mikel != null && laura != null && jon != null && mesasBD.size() >= 9) {
+				Reserva r1 = new Reserva(ane, LocalDate.now(), "13:30", 2, mesasBD.get(0));
+				r1.setEstado(EstadoReserva.SENTADA);
+				gestorBD.insertarReserva(r1);
+				gestorBD.insertarReserva(new Reserva(mikel, LocalDate.now(), "14:00", 4, mesasBD.get(3)));
+				gestorBD.insertarReserva(new Reserva(laura, LocalDate.now(), "21:00", 7, mesasBD.get(8)));
+				gestorBD.insertarReserva(new Reserva(jon, LocalDate.now(), "21:30", 3, mesasBD.get(1)));
+			} else {
+				Mesa mesa = mesasBD.get(0);
+				int personas = Math.min(2, mesa.getCapacidad());
+				gestorBD.insertarReserva(new Reserva(clientesBD.get(0), LocalDate.now(), "13:30", personas, mesa));
+			}
 		}
 
 		if (gestorBD.cargarPedidos().isEmpty()) {

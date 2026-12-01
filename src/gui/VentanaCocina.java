@@ -7,6 +7,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.sql.SQLException;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -114,24 +115,32 @@ public class VentanaCocina extends JFrame {
 			JOptionPane.showMessageDialog(this, "Escribe los platos del pedido", "Error", JOptionPane.ERROR_MESSAGE);
 			return;
 		}
-		restaurante.getPedidos().add(new Pedido((Mesa) cbMesa.getSelectedItem(), platos));
-		txtPlatos.setText("");
-		cargarListas();
+		try {
+			restaurante.anadirPedido(new Pedido((Mesa) cbMesa.getSelectedItem(), platos));
+			txtPlatos.setText("");
+			cargarListas();
+		} catch (SQLException e) {
+			JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos", JOptionPane.ERROR_MESSAGE);
+		}
 	}
 
 	private void avanzar(Pedido p) {
-		if (p.getEstado().equals("EN COLA")) {
-			p.setEstado("PREPARANDO");
-		} else if (p.getEstado().equals("PREPARANDO")) {
-			p.setEstado("LISTO");
-		} else {
-			int resp = JOptionPane.showConfirmDialog(this, "¿Pedido servido? Se quitara de la lista", "Servido",
-					JOptionPane.YES_NO_OPTION);
-			if (resp == JOptionPane.YES_OPTION) {
-				restaurante.getPedidos().remove(p);
+		try {
+			if (p.getEstado().equals("EN COLA")) {
+				restaurante.actualizarEstadoPedido(p, "PREPARANDO");
+			} else if (p.getEstado().equals("PREPARANDO")) {
+				restaurante.actualizarEstadoPedido(p, "LISTO");
+			} else {
+				int resp = JOptionPane.showConfirmDialog(this, "¿Pedido servido? Se quitara de la lista", "Servido",
+						JOptionPane.YES_NO_OPTION);
+				if (resp == JOptionPane.YES_OPTION) {
+					restaurante.borrarPedido(p);
+				}
 			}
+			cargarListas();
+		} catch (SQLException e) {
+			JOptionPane.showMessageDialog(this, e.getMessage(), "Error de base de datos", JOptionPane.ERROR_MESSAGE);
 		}
-		cargarListas();
 	}
 }
 
